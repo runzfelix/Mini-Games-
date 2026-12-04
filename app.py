@@ -118,7 +118,7 @@ def start_next_round():
 def finish_round(win_slot, msg):
     if state["status"] != "PLAYING": return
     state["status"] = "ROUND_OVER"
-        if win_slot == 1 or win_slot == 2:
+    if win_slot == 1 or win_slot == 2:
         for p in state["players"].values():
             if p["slot"] == win_slot:
                 p["score"] += 1
