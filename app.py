@@ -1,6 +1,6 @@
 import textwrap
 
-CODE = textwrap.dedent("""
+exec(textwrap.dedent("""
 import os, io, time, uuid, random, socket, threading, subprocess
 from PIL import Image, ImageDraw, ImageFont
 from flask import Flask, request, Response, jsonify
@@ -110,6 +110,8 @@ def render_image():
     draw.line([(0, HEIGHT - 54), (WIDTH, HEIGHT - 54)], fill=(56, 189, 248), width=2)
     draw_center(draw, "45 ACTION & PARTY MINISPIELE  |  CHAT: !arena  •  !bot", HEIGHT - 40, font_sm, (148, 163, 184))
     return img
+"""))
+exec(textwrap.dedent("""
 def reset_arena():
     state.update({"players": [], "status": "WAITING", "game": None, "game_data": {}, "winner": None, "round_num": 0})
 
@@ -240,7 +242,9 @@ def game_loop():
             if c0 > c1: finish_round(0, f"Klick-Sieg ({c0}:{c1})!")
             elif c1 > c0: finish_round(1, f"Klick-Sieg ({c1}:{c0})!")
             else: finish_round(-1, f"Unentschieden ({c0})!")
-   def process_action(idx, val):
+"""))
+exec(textwrap.dedent("""
+def process_action(idx, val):
     if state["status"] != "PLAYING": return
     g, other, gd = state["game"], 1 - idx, state["game_data"]
     if g == "LASER_SCHUSS":
@@ -380,7 +384,4 @@ def api_reset():
 threading.Thread(target=stream_loop, daemon=True).start()
 threading.Thread(target=twitch_bot_loop, daemon=True).start()
 app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 7860)), threaded=True)
-""")
-
-exec(CODE)
-         
+"""))
