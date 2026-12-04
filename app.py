@@ -176,15 +176,15 @@ def handle_disconnect():
         if state["status"] != "WAITING":
             state["game_data"]["info"] = "Spieler hat verlassen!"
             socketio.sleep(3)
- ADMIN_HTML = """<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Vorschau</title><script src="https://cloudflare.com"></script><style>body{margin:0;background:#090d16;color:#fff;font-family:sans-serif;display:flex;flex-direction:column;align-items:center;padding:20px;text-align:center}img{width:100%;max-width:900px;border:3px solid #38bdf8;border-radius:12px}.controls{margin-top:20px;display:flex;gap:15px}button{font-size:20px;font-weight:bold;padding:15px 30px;border-radius:10px;border:none;cursor:pointer}.live{background:#ef4444;color:#fff}.stop{background:#475569;color:#fff}</style></head><body><h2>Stream-Vorschau (HD 720p)</h2><p id="st">Status: OFFLINE (Nur Vorschau)</p><img id="prev" src="/preview.jpg"><div class="controls"><button class="live" onclick="s(true)">🔴 JETZT LIVE GEHEN</button><button class="stop" onclick="s(false)">⏹ STOPPEN</button></div><script>const io_s=io();setInterval(()=>{document.getElementById("prev").src="/preview.jpg?t="+Date.now()},400);function s(v){io_s.emit("toggle_live",{live:v})}io_s.on("state_update",d=>{document.getElementById("st").innerText=d.is_live?"Status: 🔴 LIVE AUF TWITCH":"Status: OFFLINE (Nur Vorschau)"})</script></body></html>"""
-
-PLAYER_HTML = """<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Controller</title><script src="https://cloudflare.com"></script><style>body{margin:0;background:#0f172a;color:#fff;font-family:sans-serif;display:flex;flex-direction:column;justify-content:center;align-items:center;height:100vh;padding:20px;text-align:center}input{font-size:22px;padding:15px;border-radius:10px;border:none;width:100%;max-width:300px;margin-bottom:15px;text-align:center}button{font-size:24px;font-weight:bold;padding:20px;border-radius:15px;border:none;background:#38bdf8;color:#0f172a;width:100%;max-width:320px;margin:10px 0}.big{height:200px;font-size:34px;background:#facc15}.hidden{display:none}</style></head><body><div id="j"><h2>1vs1 Arena</h2><input id="u" placeholder="Dein Name" maxlength="15"><button onclick="jg()">Beitreten</button><p id="e" style="color:#f43f5e"></p></div><div id="g" class="hidden" style="width:100%"><h3 id="t">Warte...</h3><div id="c"></div></div><script>const s=io();let m=null;function jg(){s.emit("join_game",{name:document.getElementById("u").value})}s.on("join_error",d=>document.getElementById("e").innerText=d.msg);s.on("joined",d=>{m=d.slot;document.getElementById("j").classList.add("hidden");document.getElementById("g").classList.remove("hidden")});s.on("state_update",d=>{if(!m)return;const t=document.getElementById("t"),c=document.getElementById("c");c.innerHTML="";if(d.status=="WAITING")t.innerText="Warte auf Gegner...";else if(d.status=="COUNTDOWN")t.innerText="Gleich: "+d.game;else if(d.status=="PLAYING"){t.innerText=d.game;if(d.game=="REAKTION")c.innerHTML=`<button class="big" style="background:${d.game_data.go?'#22c55e':'#ef4444'}" onclick="act({})">${d.game_data.go?'JETZT!':'WARTEN...'}</button>`;else if(d.game=="SSP")c.innerHTML=`<button onclick="act({choice:'Schere'})">Schere</button><button onclick="act({choice:'Stein'})">Stein</button><button onclick="act({choice:'Papier'})">Papier</button>`;else if(d.game=="KLICKER")c.innerHTML=`<button class="big" onclick="act({})">KLICK MICH!</button>`}else t.innerText=d.game_data.info||"Fertig!"});function act(p){s.emit("player_action",p)}</script></body></html>"""
-
-@app.route("/")
-def index(): return render_template_string(PLAYER_HTML)
+ @app.route("/")
+def index():
+    with open("player.html", "r", encoding="utf-8") as f:
+        return f.read()
 
 @app.route("/admin")
-def admin(): return render_template_string(ADMIN_HTML)
+def admin():
+    with open("admin.html", "r", encoding="utf-8") as f:
+        return f.read()
 
 @app.route("/preview.jpg")
 def preview():
@@ -195,4 +195,3 @@ def preview():
 if __name__ == "__main__":
     socketio.start_background_task(stream_loop)
     socketio.run(app, host="0.0.0.0", port=int(os.environ.get("PORT", 7860)))
-           reset_arena()
