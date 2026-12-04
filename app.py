@@ -1,6 +1,9 @@
+import textwrap
+
+CODE = textwrap.dedent("""
 import os, io, time, random, subprocess
 from PIL import Image, ImageDraw, ImageFont
-from flask import Flask, render_template_string, request, Response
+from flask import Flask, request, Response
 from flask_socketio import SocketIO, emit
 
 app = Flask(__name__)
@@ -53,6 +56,7 @@ def render_image():
     draw.rectangle([0, HEIGHT - 60, WIDTH, HEIGHT], fill=(30, 41, 59))
     draw_centered_text(draw, "First to 5 Punkte gewinnt die Arena!", HEIGHT - 45, font_small, (148, 163, 184))
     return img
+
 def stream_loop():
     key = os.environ.get("TWITCH_KEY", "").strip()
     cmd = ["ffmpeg", "-y", "-f", "rawvideo", "-vcodec", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{WIDTH}x{HEIGHT}", "-r", str(FPS), "-i", "-", "-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=44100", "-c:v", "libx264", "-preset", "ultrafast", "-tune", "zerolatency", "-b:v", "3000k", "-maxrate", "3000k", "-bufsize", "6000k", "-pix_fmt", "yuv420p", "-g", str(FPS * 2), "-c:a", "aac", "-b:a", "128k", "-f", "flv", f"rtmp://live.twitch.tv/app/{key}"]
@@ -115,6 +119,7 @@ def start_next_round():
             if c1 > c2: finish_round(1, f"Klick-Sieg ({c1}:{c2})!")
             elif c2 > c1: finish_round(2, f"Klick-Sieg ({c2}:{c1})!")
             else: finish_round(0, f"Unentschieden ({c1})!")
+
 def finish_round(win_slot, msg):
     if state["status"] != "PLAYING": return
     state["status"] = "ROUND_OVER"
@@ -176,7 +181,9 @@ def handle_disconnect():
         if state["status"] != "WAITING":
             state["game_data"]["info"] = "Spieler hat verlassen!"
             socketio.sleep(3)
- @app.route("/")
+            reset_arena()
+
+@app.route("/")
 def index():
     with open("player.html", "r", encoding="utf-8") as f:
         return f.read()
@@ -192,6 +199,8 @@ def preview():
     render_image().save(buf, format="JPEG", quality=85)
     return Response(buf.getvalue(), mimetype="image/jpeg")
 
-if __name__ == "__main__":
-    socketio.start_background_task(stream_loop)
-    socketio.run(app, host="0.0.0.0", port=int(os.environ.get("PORT", 7860)))
+socketio.start_background_task(stream_loop)
+socketio.run(app, host="0.0.0.0", port=int(os.environ.get("PORT", 7860)))
+""")
+
+exec(CODE)
