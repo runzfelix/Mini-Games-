@@ -2,51 +2,96 @@
 <html>
 <head>
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-    <title>1vs1 Controller</title>
-    <script src="https://cloudflare.com"></script>
+    <title>1vs1 Cyber Arena</title>
     <style>
-        body { margin: 0; background: #0f172a; color: #fff; font-family: sans-serif; display: flex; flex-direction: column; justify-content: center; align-items: center; height: 100vh; padding: 20px; text-align: center; }
-        input { font-size: 22px; padding: 15px; border-radius: 10px; border: none; width: 100%; max-width: 300px; margin-bottom: 15px; text-align: center; }
-        button { font-size: 24px; font-weight: bold; padding: 20px; border-radius: 15px; border: none; background: #38bdf8; color: #0f172a; width: 100%; max-width: 320px; margin: 10px 0; }
-        .big { height: 200px; font-size: 34px; background: #facc15; }
+        * { box-sizing: border-box; font-family: system-ui, sans-serif; }
+        body { margin: 0; background: #090d16; color: #fff; display: flex; flex-direction: column; justify-content: center; align-items: center; min-height: 100vh; padding: 20px; text-align: center; }
+        .card { background: #111930; border: 2px solid #38bdf8; border-radius: 20px; padding: 25px 18px; width: 100%; max-width: 380px; }
+        h2 { margin-top: 0; color: #38bdf8; text-transform: uppercase; }
+        input { font-size: 20px; padding: 14px; border-radius: 12px; border: 2px solid #334155; background: #0f172a; color: #fff; width: 100%; margin-bottom: 15px; text-align: center; }
+        button { font-size: 20px; font-weight: bold; padding: 16px; border-radius: 14px; border: none; background: #38bdf8; color: #090d16; width: 100%; margin: 6px 0; cursor: pointer; touch-action: manipulation; }
+        .big { height: 180px; font-size: 26px; background: #facc15; }
+        .bot-btn { background: #c084fc; margin-top: 15px; }
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .grid-5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+        .grid-5 button { padding: 14px 0; font-size: 18px; }
         .hidden { display: none; }
     </style>
 </head>
 <body>
-    <div id="j">
-        <h2>1vs1 Arena</h2>
-        <input id="u" placeholder="Dein Name" maxlength="15">
-        <button onclick="jg()">Beitreten</button>
-        <p id="e" style="color: #f43f5e;"></p>
+    <div id="join-box" class="card">
+        <h2>1vs1 Cyber Arena</h2>
+        <input id="uname" placeholder="Dein Spielername" maxlength="15">
+        <button onclick="joinGame()">ARENA BETRETEN</button>
+        <p id="err" style="color: #fb7185;"></p>
     </div>
-    <div id="g" class="hidden" style="width: 100%;">
-        <h3 id="t">Warte...</h3>
-        <div id="c"></div>
+    <div id="game-box" class="card hidden">
+        <h3 id="status-txt" style="color: #facc15; margin-top: 0;">Verbunden!</h3>
+        <div id="controls"></div>
+        <button id="bot-btn" class="bot-btn hidden" onclick="addBot()">GEGEN BOT (!bot)</button>
     </div>
     <script>
-        const s = io();
-        let m = null;
-        function jg() { s.emit("join_game", { name: document.getElementById("u").value }); }
-        s.on("join_error", d => document.getElementById("e").innerText = d.msg);
-        s.on("joined", d => {
-            m = d.slot;
-            document.getElementById("j").classList.add("hidden");
-            document.getElementById("g").classList.remove("hidden");
-        });
-        s.on("state_update", d => {
-            if (!m) return;
-            const t = document.getElementById("t"), c = document.getElementById("c");
-            c.innerHTML = "";
-            if (d.status == "WAITING") t.innerText = "Warte auf Gegner...";
-            else if (d.status == "COUNTDOWN") t.innerText = "Gleich: " + d.game;
-            else if (d.status == "PLAYING") {
-                t.innerText = d.game;
-                if (d.game == "REAKTION") c.innerHTML = `<button class="big" style="background:${d.game_data.go ? '#22c55e' : '#ef4444'}" onclick="act({})">${d.game_data.go ? 'JETZT!' : 'WARTEN...'}</button>`;
-                else if (d.game == "SSP") c.innerHTML = `<button onclick="act({choice:'Schere'})">Schere</button><button onclick="act({choice:'Stein'})">Stein</button><button onclick="act({choice:'Papier'})">Papier</button>`;
-                else if (d.game == "KLICKER") c.innerHTML = `<button class="big" onclick="act({})">KLICK MICH!</button>`;
-            } else t.innerText = d.game_data.info || "Fertig!";
-        });
-        function act(p) { s.emit("player_action", p); }
+        let myId = null, lastKey = "";
+        async function post(url, data) {
+            const res = await fetch(url, { method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(data) });
+            return await res.json();
+        }
+        async function joinGame() {
+            const name = document.getElementById("uname").value.trim() || "Spieler";
+            const res = await post("/api/join", { name });
+            if (res.error) { document.getElementById("err").innerText = res.error; return; }
+            myId = res.id;
+            document.getElementById("join-box").classList.add("hidden");
+            document.getElementById("game-box").classList.remove("hidden");
+        }
+        async function addBot() { await post("/api/bot", {}); }
+        async function act(val) { await post("/api/action", { id: myId, val }); }
+
+        setInterval(async () => {
+            if (!myId) return;
+            const d = await (await fetch("/api/state")).json();
+            const st = document.getElementById("status-txt"), c = document.getElementById("controls");
+            document.getElementById("bot-btn").classList.toggle("hidden", !(d.status === "WAITING" && d.player_count === 1));
+
+            const actionGames = ["KLICKER", "TAUZIEHEN", "ZEITBOMBE", "LASER_SCHUSS", "METEORIT", "STOPPUHR"];
+            const key = d.status + "|" + d.game + "|" + (d.game_data.go || "") + "|" + (d.game_data.q || "");
+            if (d.status !== "PLAYING" || !actionGames.includes(d.game)) {
+                if (key === lastKey) return;
+            }
+            lastKey = key;
+
+            if (d.status === "WAITING") { c.innerHTML = ""; st.innerText = "Warte auf Herausforderer..."; }
+            else if (d.status === "COUNTDOWN") { c.innerHTML = ""; st.innerText = "Gleich: " + d.game; }
+            else if (d.status === "PLAYING") {
+                st.innerText = d.game + (d.game_data.q ? " • " + d.game_data.q : "");
+                if (d.game === "REAKTION" || d.game === "FALSCH_ALARM") {
+                    c.innerHTML = `<button class="big" style="background:${d.game_data.go ? '#22c55e' : '#ef4444'};color:#fff" onclick="act('GO')">${d.game_data.go ? 'JETZT!' : 'WARTEN...'}</button>`;
+                } else if (d.game === "LASER_SCHUSS") {
+                    if (!document.getElementById("abtn")) c.innerHTML = `<button id="abtn" class="big" style="background:#22c55e;color:#fff" onclick="act('FIRE')">JETZT FEUERN!</button>`;
+                } else if (d.game === "METEORIT") {
+                    if (!document.getElementById("abtn")) c.innerHTML = `<button id="abtn" class="big" style="background:#38bdf8" onclick="act('SHIELD')">SCHILD AKTIVIEREN!</button>`;
+                } else if (d.game === "TAUZIEHEN") {
+                    if (!document.getElementById("abtn")) c.innerHTML = `<button id="abtn" class="big" onclick="act('PULL')">ZIEHEN! (TAPPEN)</button>`;
+                } else if (d.game === "ZEITBOMBE") {
+                    if (!document.getElementById("abtn")) c.innerHTML = `<button id="abtn" class="big" style="background:#ef4444;color:#fff" onclick="act('PASS')">BOMBE WERFEN!</button>`;
+                } else if (d.game === "STOPPUHR") {
+                    if (!document.getElementById("abtn")) c.innerHTML = `<button id="abtn" class="big" style="background:#38bdf8" onclick="act('STOP')">STOPP BEI 3.0s!</button>`;
+                } else if (d.game === "KLICKER") {
+                    if (!document.getElementById("abtn")) c.innerHTML = `<button id="abtn" class="big" onclick="act('CLICK')">KLICK!</button>`;
+                } else if (d.game === "ZAHLEN") {
+                    let h = '<div class="grid-5">';
+                    for (let i = 1; i <= 10; i++) h += `<button onclick="act(${i})">${i}</button>`;
+                    c.innerHTML = h + '</div>';
+                } else if (d.game_data.opts) {
+                    let h = '<div class="' + (d.game_data.opts.length === 4 ? 'grid-2' : '') + '">';
+                    d.game_data.opts.forEach(o => h += `<button onclick="act('${o}')">${o}</button>`);
+                    c.innerHTML = h + '</div>';
+                }
+            } else {
+                c.innerHTML = "";
+                st.innerText = d.game_data.info || "Runde beendet!";
+            }
+        }, 250);
     </script>
 </body>
 </html>
