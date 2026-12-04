@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+    <title>1vs1 Controller</title>
+    <script src="https://cloudflare.com"></script>
+    <style>
+        body { margin: 0; background: #0f172a; color: #fff; font-family: sans-serif; display: flex; flex-direction: column; justify-content: center; align-items: center; height: 100vh; padding: 20px; text-align: center; }
+        input { font-size: 22px; padding: 15px; border-radius: 10px; border: none; width: 100%; max-width: 300px; margin-bottom: 15px; text-align: center; }
+        button { font-size: 24px; font-weight: bold; padding: 20px; border-radius: 15px; border: none; background: #38bdf8; color: #0f172a; width: 100%; max-width: 320px; margin: 10px 0; }
+        .big { height: 200px; font-size: 34px; background: #facc15; }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+    <div id="j">
+        <h2>1vs1 Arena</h2>
+        <input id="u" placeholder="Dein Name" maxlength="15">
+        <button onclick="jg()">Beitreten</button>
+        <p id="e" style="color: #f43f5e;"></p>
+    </div>
+    <div id="g" class="hidden" style="width: 100%;">
+        <h3 id="t">Warte...</h3>
+        <div id="c"></div>
+    </div>
+    <script>
+        const s = io();
+        let m = null;
+        function jg() { s.emit("join_game", { name: document.getElementById("u").value }); }
+        s.on("join_error", d => document.getElementById("e").innerText = d.msg);
+        s.on("joined", d => {
+            m = d.slot;
+            document.getElementById("j").classList.add("hidden");
+            document.getElementById("g").classList.remove("hidden");
+        });
+        s.on("state_update", d => {
+            if (!m) return;
+            const t = document.getElementById("t"), c = document.getElementById("c");
+            c.innerHTML = "";
+            if (d.status == "WAITING") t.innerText = "Warte auf Gegner...";
+            else if (d.status == "COUNTDOWN") t.innerText = "Gleich: " + d.game;
+            else if (d.status == "PLAYING") {
+                t.innerText = d.game;
+                if (d.game == "REAKTION") c.innerHTML = `<button class="big" style="background:${d.game_data.go ? '#22c55e' : '#ef4444'}" onclick="act({})">${d.game_data.go ? 'JETZT!' : 'WARTEN...'}</button>`;
+                else if (d.game == "SSP") c.innerHTML = `<button onclick="act({choice:'Schere'})">Schere</button><button onclick="act({choice:'Stein'})">Stein</button><button onclick="act({choice:'Papier'})">Papier</button>`;
+                else if (d.game == "KLICKER") c.innerHTML = `<button class="big" onclick="act({})">KLICK MICH!</button>`;
+            } else t.innerText = d.game_data.info || "Fertig!";
+        });
+        function act(p) { s.emit("player_action", p); }
+    </script>
+</body>
+</html>
