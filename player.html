@@ -47,51 +47,61 @@
         async function addBot() { await post("/api/bot", {}); }
         async function act(val) { await post("/api/action", { id: myId, val }); }
 
-        setInterval(async () => {
-            if (!myId) return;
-            const d = await (await fetch("/api/state")).json();
-            const st = document.getElementById("status-txt"), c = document.getElementById("controls");
-            document.getElementById("bot-btn").classList.toggle("hidden", !(d.status === "WAITING" && d.player_count === 1));
+        async function pollState() {
+            try {
+                if (myId) {
+                    const d = await (await fetch("/api/state")).json();
+                    const st = document.getElementById("status-txt"), c = document.getElementById("controls");
+                    document.getElementById("bot-btn").classList.toggle("hidden", !(d.status === "WAITING" && d.player_count === 1));
 
-            const actionGames = ["KLICKER", "TAUZIEHEN", "ZEITBOMBE", "LASER_SCHUSS", "METEORIT", "STOPPUHR"];
-            const key = d.status + "|" + d.game + "|" + (d.game_data.go || "") + "|" + (d.game_data.q || "");
-            if (d.status !== "PLAYING" || !actionGames.includes(d.game)) {
-                if (key === lastKey) return;
-            }
-            lastKey = key;
+                    const actionGames = ["KLICKER", "TAUZIEHEN", "ZEITBOMBE", "LASER_SCHUSS", "METEORIT", "STOPPUHR"];
+                    const key = d.round_num + "|" + d.status + "|" + d.game + "|" + (d.game_data.go || "") + "|" + (d.game_data.q || "");
+                    if (d.status !== "PLAYING" || !actionGames.includes(d.game)) {
+                        if (key === lastKey) return;
+                    }
+                    lastKey = key;
 
-            if (d.status === "WAITING") { c.innerHTML = ""; st.innerText = "Warte auf Herausforderer..."; }
-            else if (d.status === "COUNTDOWN") { c.innerHTML = ""; st.innerText = "Gleich: " + d.game; }
-            else if (d.status === "PLAYING") {
-                st.innerText = d.game + (d.game_data.q ? " • " + d.game_data.q : "");
-                if (d.game === "REAKTION" || d.game === "FALSCH_ALARM") {
-                    c.innerHTML = `<button class="big" style="background:${d.game_data.go ? '#22c55e' : '#ef4444'};color:#fff" onclick="act('GO')">${d.game_data.go ? 'JETZT!' : 'WARTEN...'}</button>`;
-                } else if (d.game === "LASER_SCHUSS") {
-                    if (!document.getElementById("abtn")) c.innerHTML = `<button id="abtn" class="big" style="background:#22c55e;color:#fff" onclick="act('FIRE')">JETZT FEUERN!</button>`;
-                } else if (d.game === "METEORIT") {
-                    if (!document.getElementById("abtn")) c.innerHTML = `<button id="abtn" class="big" style="background:#38bdf8" onclick="act('SHIELD')">SCHILD AKTIVIEREN!</button>`;
-                } else if (d.game === "TAUZIEHEN") {
-                    if (!document.getElementById("abtn")) c.innerHTML = `<button id="abtn" class="big" onclick="act('PULL')">ZIEHEN! (TAPPEN)</button>`;
-                } else if (d.game === "ZEITBOMBE") {
-                    if (!document.getElementById("abtn")) c.innerHTML = `<button id="abtn" class="big" style="background:#ef4444;color:#fff" onclick="act('PASS')">BOMBE WERFEN!</button>`;
-                } else if (d.game === "STOPPUHR") {
-                    if (!document.getElementById("abtn")) c.innerHTML = `<button id="abtn" class="big" style="background:#38bdf8" onclick="act('STOP')">STOPP BEI 3.0s!</button>`;
-                } else if (d.game === "KLICKER") {
-                    if (!document.getElementById("abtn")) c.innerHTML = `<button id="abtn" class="big" onclick="act('CLICK')">KLICK!</button>`;
-                } else if (d.game === "ZAHLEN") {
-                    let h = '<div class="grid-5">';
-                    for (let i = 1; i <= 10; i++) h += `<button onclick="act(${i})">${i}</button>`;
-                    c.innerHTML = h + '</div>';
-                } else if (d.game_data.opts) {
-                    let h = '<div class="' + (d.game_data.opts.length === 4 ? 'grid-2' : '') + '">';
-                    d.game_data.opts.forEach(o => h += `<button onclick="act('${o}')">${o}</button>`);
-                    c.innerHTML = h + '</div>';
+                    if (d.status === "WAITING") { c.innerHTML = ""; st.innerText = "Warte auf Herausforderer..."; }
+                    else if (d.status === "COUNTDOWN") { c.innerHTML = ""; st.innerText = "Gleich: " + d.game; }
+                    else if (d.status === "PLAYING") {
+                        st.innerText = d.game + (d.game_data.q ? " • " + d.game_data.q : "");
+                        if (d.game === "FALSCH_ALARM") {
+                            c.innerHTML = '<div class="big" style="display:grid;place-items:center;background:#ef4444;color:#fff">NICHT DRÜCKEN!</div>';
+                        } else if (d.game === "REAKTION") {
+                            c.innerHTML = `<button class="big" style="background:${d.game_data.go ? '#22c55e' : '#ef4444'};color:#fff" onclick="act('GO')">${d.game_data.go ? 'JETZT!' : 'WARTEN...'}</button>`;
+                        } else if (d.game === "LASER_SCHUSS") {
+                            if (!document.getElementById("abtn")) c.innerHTML = `<button id="abtn" class="big" style="background:#22c55e;color:#fff" onclick="act('FIRE')">JETZT FEUERN!</button>`;
+                        } else if (d.game === "METEORIT") {
+                            if (!document.getElementById("abtn")) c.innerHTML = `<button id="abtn" class="big" style="background:#38bdf8" onclick="act('SHIELD')">SCHILD AKTIVIEREN!</button>`;
+                        } else if (d.game === "TAUZIEHEN") {
+                            if (!document.getElementById("abtn")) c.innerHTML = `<button id="abtn" class="big" onclick="act('PULL')">ZIEHEN! (TAPPEN)</button>`;
+                        } else if (d.game === "ZEITBOMBE") {
+                            if (!document.getElementById("abtn")) c.innerHTML = `<button id="abtn" class="big" style="background:#ef4444;color:#fff" onclick="act('PASS')">BOMBE WERFEN!</button>`;
+                        } else if (d.game === "STOPPUHR") {
+                            if (!document.getElementById("abtn")) c.innerHTML = `<button id="abtn" class="big" style="background:#38bdf8" onclick="act('STOP')">STOPP BEI 3.0s!</button>`;
+                        } else if (d.game === "KLICKER") {
+                            if (!document.getElementById("abtn")) c.innerHTML = `<button id="abtn" class="big" onclick="act('CLICK')">KLICK!</button>`;
+                        } else if (d.game === "ZAHLEN") {
+                            let h = '<div class="grid-5">';
+                            for (let i = 1; i <= 10; i++) h += `<button onclick="act(${i})">${i}</button>`;
+                            c.innerHTML = h + '</div>';
+                        } else if (d.game_data.opts) {
+                            let h = '<div class="' + (d.game_data.opts.length === 4 ? 'grid-2' : '') + '">';
+                            d.game_data.opts.forEach(o => h += `<button onclick="act('${o}')">${o}</button>`);
+                            c.innerHTML = h + '</div>';
+                        }
+                    } else {
+                        c.innerHTML = "";
+                        st.innerText = d.game_data.info || "Runde beendet!";
+                    }
                 }
-            } else {
-                c.innerHTML = "";
-                st.innerText = d.game_data.info || "Runde beendet!";
+            } catch (e) {
+                if (myId) document.getElementById("status-txt").innerText = "Verbindung unterbrochen – verbinde erneut…";
+            } finally {
+                setTimeout(pollState, 300);
             }
-        }, 250);
+        }
+        pollState();
     </script>
 </body>
 </html>

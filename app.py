@@ -1,7 +1,7 @@
 import textwrap
 
 exec(textwrap.dedent("""
-import os, io, time, uuid, random, socket, threading, subprocess
+import os, io, time, uuid, random, socket, threading, subprocess, urllib.parse
 from PIL import Image, ImageDraw, ImageFont
 from flask import Flask, request, Response, jsonify
 from games import ALL_GAMES, generate_round
@@ -9,7 +9,7 @@ from games import ALL_GAMES, generate_round
 app = Flask(__name__)
 WIDTH, HEIGHT, FPS = 1280, 720, 25
 
-state = {"players": [], "status": "WAITING", "game": None, "game_data": {}, "winner": None, "is_live": False, "round_num": 0}
+state = {"players": [], "status": "WAITING", "game": None, "game_data": {}, "winner": None, "is_live": False, "live_status": "OFFLINE", "live_error": None, "music_url": "", "music_status": "OFF", "music_error": None, "stream_generation": 0, "round_num": 0}
 
 FONT_PATH = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 font_xl = ImageFont.truetype(FONT_PATH, 64)
@@ -293,22 +293,98 @@ def process_action(idx, val):
         if str(val) == str(gd.get("ans")): finish_round(idx, "Richtig und schneller!")
         else: finish_round(other, "Gegner hat falsch getippt!")
 
+def collect_stream_errors(pipe, errors):
+    for line in pipe:
+        message = line.decode("utf-8", errors="replace").strip()
+        if message:
+            errors.append(message)
+            del errors[:-5]
+
+def validate_youtube_url(url):
+    try:
+        parsed = urllib.parse.urlsplit(url)
+        port = parsed.port
+    except ValueError as exc:
+        raise ValueError("Ungültiger YouTube-Link.") from exc
+    host = (parsed.hostname or "").lower()
+    is_youtube = host == "youtu.be" or host == "youtube.com" or host.endswith(".youtube.com")
+    if len(url) > 2048 or parsed.scheme != "https" or not is_youtube or parsed.username or parsed.password or port not in (None, 443):
+        raise ValueError("Bitte einen gültigen HTTPS-Link von YouTube oder youtu.be verwenden.")
+
 def stream_loop():
     key = os.environ.get("TWITCH_KEY", "").strip()
-    cmd = ["ffmpeg", "-y", "-f", "rawvideo", "-vcodec", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{WIDTH}x{HEIGHT}", "-r", str(FPS), "-i", "-", "-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=44100", "-c:v", "libx264", "-preset", "ultrafast", "-tune", "zerolatency", "-b:v", "3000k", "-maxrate", "3000k", "-bufsize", "6000k", "-pix_fmt", "yuv420p", "-g", str(FPS * 2), "-c:a", "aac", "-b:a", "128k", "-f", "flv", f"rtmp://live.twitch.tv/app/{key}"]
     while True:
         if not state["is_live"] or not key:
             time.sleep(0.5)
             continue
+        generation = state["stream_generation"]
+        playlist_url = state["music_url"]
+        proc = None
+        mpv_proc = None
+        audio_read_fd = None
+        audio_write_fd = None
+        errors = []
         try:
-            proc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
-            while state["is_live"]:
+            cmd = ["ffmpeg", "-loglevel", "error", "-y", "-f", "rawvideo", "-vcodec", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{WIDTH}x{HEIGHT}", "-r", str(FPS), "-i", "-"]
+            if playlist_url:
+                audio_read_fd, audio_write_fd = os.pipe()
+                cmd.extend(["-thread_queue_size", "512", "-f", "s16le", "-ar", "44100", "-ac", "2", "-i", f"pipe:{audio_read_fd}"])
+            else:
+                cmd.extend(["-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=44100"])
+            cmd.extend(["-map", "0:v:0", "-map", "1:a:0", "-c:v", "libx264", "-preset", "ultrafast", "-tune", "zerolatency", "-b:v", "3000k", "-maxrate", "3000k", "-bufsize", "6000k", "-pix_fmt", "yuv420p", "-g", str(FPS * 2), "-c:a", "aac", "-b:a", "128k", "-f", "flv", f"rtmp://live.twitch.tv/app/{key}"])
+            proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, bufsize=0)
+            threading.Thread(target=collect_stream_errors, args=(proc.stderr, errors), daemon=True).start()
+            if audio_read_fd is not None:
+                os.close(audio_read_fd)
+                audio_read_fd = None
+                mpv_cmd = ["mpv", "--no-video", "--really-quiet", "--ytdl-format=bestaudio", "--loop-playlist=inf", "--audio-samplerate=44100", "--audio-channels=stereo", "--audio-format=s16", "--ao=pcm", "--ao-pcm-waveheader=no", f"--ao-pcm-file=/dev/fd/{audio_write_fd}", playlist_url]
+                mpv_proc = subprocess.Popen(mpv_cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, pass_fds=(audio_write_fd,))
+                os.close(audio_write_fd)
+                audio_write_fd = None
+                threading.Thread(target=collect_stream_errors, args=(mpv_proc.stderr, errors), daemon=True).start()
+            state.update({"live_status": "LIVE", "live_error": None})
+            while state["is_live"] and state["stream_generation"] == generation:
+                if proc.poll() is not None:
+                    reason = errors[-1] if errors else f"Exit-Code {proc.returncode}"
+                    raise RuntimeError(f"ffmpeg wurde beendet: {reason}")
+                if mpv_proc is not None and mpv_proc.poll() is not None:
+                    reason = errors[-1] if errors else f"mpv wurde mit Exit-Code {mpv_proc.returncode} beendet."
+                    raise RuntimeError(reason)
                 t0 = time.time()
                 proc.stdin.write(render_image().tobytes())
-                proc.stdin.flush()
                 if time.time() - t0 < 1.0 / FPS: time.sleep((1.0 / FPS) - (time.time() - t0))
-            proc.terminate()
-        except Exception: time.sleep(2)
+        except (BrokenPipeError, OSError, RuntimeError) as exc:
+            if state["is_live"]:
+                reason = errors[-1] if errors else str(exc)
+                state.update({"is_live": False, "live_status": "ERROR", "live_error": reason})
+        finally:
+            if mpv_proc is not None and mpv_proc.poll() is None:
+                mpv_proc.terminate()
+                try:
+                    mpv_proc.wait(timeout=3)
+                except subprocess.TimeoutExpired:
+                    mpv_proc.kill()
+                    mpv_proc.wait()
+            if proc is not None:
+                if proc.stdin:
+                    try:
+                        proc.stdin.close()
+                    except (BrokenPipeError, OSError):
+                        pass
+                if proc.poll() is None:
+                    proc.terminate()
+                    try:
+                        proc.wait(timeout=3)
+                    except subprocess.TimeoutExpired:
+                        proc.kill()
+                        proc.wait()
+            if audio_read_fd is not None:
+                os.close(audio_read_fd)
+            if audio_write_fd is not None:
+                os.close(audio_write_fd)
+            if not state["is_live"] and state["live_status"] != "ERROR":
+                state.update({"live_status": "OFFLINE", "live_error": None})
+        time.sleep(0.5)
 
 def twitch_bot_loop():
     channel = os.environ.get("TWITCH_CHANNEL", "").strip().lower()
@@ -349,7 +425,7 @@ def preview():
 
 @app.route("/api/state")
 def api_state():
-    return jsonify({"status": state["status"], "game": state["game"], "game_data": state["game_data"], "is_live": state["is_live"], "player_count": len(state["players"])})
+    return jsonify({"status": state["status"], "game": state["game"], "game_data": state["game_data"], "round_num": state["round_num"], "is_live": state["is_live"], "live_status": state["live_status"], "live_error": state["live_error"], "music_url": state["music_url"], "music_status": state["music_status"], "music_error": state["music_error"], "player_count": len(state["players"])})
 
 @app.route("/api/join", methods=["POST"])
 def api_join():
@@ -371,9 +447,33 @@ def api_action():
     if idx != -1: process_action(idx, data.get("val"))
     return jsonify({"ok": True})
 
+@app.route("/api/music", methods=["POST"])
+def api_music():
+    url = (request.json or {}).get("url", "")
+    if not isinstance(url, str):
+        return jsonify({"error": "Der YouTube-Link muss Text sein."}), 400
+    url = url.strip()
+    if url:
+        try:
+            validate_youtube_url(url)
+        except ValueError as exc:
+            return jsonify({"error": str(exc)}), 400
+        state.update({"music_url": url, "music_status": "READY", "music_error": None})
+    else:
+        state.update({"music_url": "", "music_status": "OFF", "music_error": None})
+    state["stream_generation"] += 1
+    if state["is_live"]:
+        state["live_status"] = "STARTING"
+    return jsonify({"ok": True, "url": state["music_url"], "music_status": state["music_status"]})
+
 @app.route("/api/live", methods=["POST"])
 def api_live():
-    state["is_live"] = bool((request.json or {}).get("live"))
+    live = bool((request.json or {}).get("live"))
+    if live and not os.environ.get("TWITCH_KEY", "").strip():
+        state.update({"is_live": False, "live_status": "ERROR", "live_error": "TWITCH_KEY ist nicht konfiguriert."})
+        return jsonify({"error": state["live_error"], "live_status": state["live_status"]}), 400
+    state["is_live"] = live
+    state.update({"live_status": "STARTING" if live else "STOPPING", "live_error": None})
     return jsonify({"ok": True})
 
 @app.route("/api/reset", methods=["POST"])

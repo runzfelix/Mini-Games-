@@ -3,6 +3,7 @@ FROM python:3.10-slim
 # Nur FFmpeg und eine scharfe System-Schriftart installieren (kein schwerer Browser nötig!)
 RUN apt-get update && apt-get install -y \
     ffmpeg \
+    mpv \
     fonts-dejavu-core \
     && rm -rf /var/lib/apt/lists/*
 

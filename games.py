@@ -27,7 +27,7 @@ def generate_round(g):
         a = random.choice(m)
         return qz(f"KAMPF: {a}!", a, m, "Führe den Action-Move zuerst aus!", (244, 63, 94))
     if g == "REAKTION": return {"type": "REAKTION", "go": False, "info": "Warte auf GRÜN..."}
-    if g == "FALSCH_ALARM": return {"type": "REAKTION", "go": True, "q": "NICHT DRÜCKEN!", "q_color": (239, 68, 68), "trap": True, "info": "Falle! Finger weg vom     if g == "KLICKER": return {"type": "KLICKER", "clicks": list((0, 0)), "info": "Tippe so schnell du kannst (5 Sek)!"}
+    if g == "FALSCH_ALARM": return {"type": "REAKTION", "go": True, "q": "NICHT DRÜCKEN!", "q_color": (239, 68, 68), "trap": True, "info": "Falle! Finger weg vom Button!"}
     if g == "KLICKER": return {"type": "KLICKER", "clicks": list((0, 0)), "info": "Tippe so schnell du kannst (5 Sek)!"}
 
     if g == "STOPPUHR": return {"type": "STOPPUHR", "info": "Drücke SOFORT bei 3.00 Sekunden!"}
