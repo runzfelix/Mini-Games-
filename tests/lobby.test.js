@@ -17,7 +17,7 @@ async function freePort() {
   return port;
 }
 
-test('lobby waits for a configured first-to target and protects admin settings', { timeout: 15_000 }, async (t) => {
+test('lobby advances between games and protects admin settings', { timeout: 35_000 }, async (t) => {
   const port = await freePort();
   const dataDir = mkdtempSync(path.join(tmpdir(), 'neon-arena-test-'));
   const fakeFfmpeg = path.join(dataDir, 'fake-ffmpeg');
@@ -123,6 +123,14 @@ test('lobby waits for a configured first-to target and protects admin settings',
   assert.ok(Number.isInteger(countdown.game.number));
   assert.ok(countdown.game.number >= 1 && countdown.game.number <= 50);
   assert.match(countdown.game.accent, /^#[\da-f]{6}$/i);
+  const nextRound = new Promise((resolve) => {
+    const handler = (nextState) => {
+      if (nextState.phase !== 'countdown' || nextState.round !== countdown.round + 1) return;
+      second.socket.off('state', handler);
+      resolve(nextState);
+    };
+    second.socket.on('state', handler);
+  });
 
   const noToken = await fetch(`${base}/api/admin/settings`);
   assert.equal(noToken.status, 401);
@@ -203,4 +211,6 @@ test('lobby waits for a configured first-to target and protects admin settings',
     'AbCdEfGhI01',
     'playlist:PL1234567890abcdef'
   ]);
+  const nextCountdown = await nextRound;
+  assert.notEqual(nextCountdown.game.id, countdown.game.id);
 });

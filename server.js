@@ -550,7 +550,7 @@ function emitState() {
 }
 
 function launchMatch() {
-  if (lobby.phase !== 'lobby' || lobby.players.length < MAX_PLAYERS || !lobby.firstTo) return;
+  if (!['lobby', 'roundOver'].includes(lobby.phase) || lobby.players.length < MAX_PLAYERS || !lobby.firstTo) return;
   lobby.phase = 'countdown';
   lobby.phaseEndsAt = Date.now() + 3_000;
   lobby.round += 1;
