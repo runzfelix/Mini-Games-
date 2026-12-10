@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#070811">
+    <meta name="description" content="Die Neon Arena — schnelle 1v1 Arcade-Duelle für deine Community.">
+    <title>NEON ARENA — Arcade Duel</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Orbitron:wght@400;500;600;700&family=Rajdhani:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/styles.css">
+    <script src="/socket.io/socket.io.js" defer></script>
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <main id="app">
+      <div class="ambient ambient-a"></div>
+      <div class="ambient ambient-b"></div>
+      <header class="topbar">
+        <a class="brand" href="/" aria-label="Neon Arena Start">
+          <span class="brand-mark">N<span>✳</span></span>
+          <span class="brand-name">NEON<span>ARENA</span></span>
+        </a>
+        <div class="topbar-right">
+          <span class="connection"><i id="connectionDot"></i><span id="connectionText">VERBINDE…</span></span>
+          <button id="soundButton" class="icon-button" aria-label="Sound umschalten" title="Sound umschalten">♫</button>
+          <button id="appearanceButton" class="icon-button appearance-button" type="button" aria-label="Design und Schrift anpassen" aria-expanded="false" title="Design und Schrift anpassen">Aa</button>
+          <button id="adminButton" class="icon-button" aria-label="Admin-Menü öffnen" title="Admin-Menü öffnen">⚙</button>
+          <a class="studio-link" href="/studio.html">STUDIO</a>
+          <button id="liveButton" class="live-button" type="button"><span class="live-dot"></span><span id="liveLabel">LIVE GEHEN</span></button>
+        </div>
+      </header>
+      <aside id="appearancePanel" class="appearance-panel is-hidden" aria-label="Design und Schrift anpassen">
+        <div class="appearance-heading"><strong>DEIN ARENA-LOOK</strong><button id="appearanceClose" class="icon-button" type="button" aria-label="Schließen">×</button></div>
+        <label for="themeSelect">FARBTHEMA
+          <select id="themeSelect">
+            <option value="neon">Neon classic</option>
+            <option value="aurora">Aurora</option>
+            <option value="ember">Solar flare</option>
+          </select>
+        </label>
+        <label for="fontSelect">SCHRIFT
+          <select id="fontSelect">
+            <option value="space">Space Grotesk</option>
+            <option value="rajdhani">Rajdhani</option>
+            <option value="orbitron">Orbitron</option>
+          </select>
+        </label>
+        <p>Wird nur auf diesem Gerät gespeichert.</p>
+      </aside>
+
+      <section id="arena" class="arena">
+        <div class="arena-heading">
+          <div class="match-meta"><span class="eyebrow">COMMUNITY SHOWDOWN</span><span id="roundLabel">WARTERAUM</span></div>
+          <div class="scoreboard">
+            <div class="score-side score-left"><span id="leftAvatar" class="score-avatar">✦</span><span id="leftName">SPIELER 01</span><strong id="leftScore">0</strong></div>
+            <span class="score-divider">:</span>
+            <div class="score-side score-right"><strong id="rightScore">0</strong><span id="rightName">SPIELER 02</span><span id="rightAvatar" class="score-avatar avatar-right">✦</span></div>
+          </div>
+          <div class="goal-label"><strong id="gameName">DIE ARENA WARTET</strong><span id="objective">Tritt bei und sichere dir deinen Platz im Duell.</span></div>
+        </div>
+        <div class="stage-wrap">
+          <canvas id="gameCanvas" aria-label="Neon-Arena-Spielbereich"></canvas>
+          <div id="gameIntro" class="game-intro" aria-live="polite">
+            <span>NEUES MINIGAME</span>
+            <strong id="gameIntroName"></strong>
+            <p id="gameIntroObjective"></p>
+            <small id="gameIntroControls"></small>
+          </div>
+          <div id="countdown" class="countdown" aria-live="assertive"></div>
+          <div id="roundBanner" class="round-banner" aria-live="polite"></div>
+          <div id="actionHint" class="action-hint">ZIEHE ZUM STEUERN · TIPPE FÜR AKTION</div>
+        </div>
+        <div class="arena-footer">
+          <div class="player-status"><i class="status-pip pip-left"></i><span id="leftStatus">SLOT FREI</span></div>
+          <span id="controlsLabel">50 SPIELE · FIRST TO 5 · GLHF</span>
+          <div class="player-status player-status-right"><span id="rightStatus">SLOT FREI</span><i class="status-pip pip-right"></i></div>
+        </div>
+      </section>
+
+      <section id="joinScreen" class="screen-layer">
+        <div class="join-card">
+          <div class="card-topline"><span class="mini-mark">N✳</span><span>QUEUE OPEN · 01 / 02 PLAYERS</span><span id="lobbyTag">LOBBY — —</span></div>
+          <div class="hero-copy">
+            <span class="eyebrow">THE STREAMER'S ARCADE</span>
+            <h1>ENTER THE<br><em>NEON ARENA</em></h1>
+            <p>50 Duelle. Ein Champion. Bist du bereit?</p>
+          </div>
+          <div class="join-appearance" aria-label="Design und Schrift auswählen">
+            <label for="startThemeSelect">FARBTHEMA
+              <select id="startThemeSelect">
+                <option value="neon">Neon classic</option>
+                <option value="aurora">Aurora</option>
+                <option value="ember">Solar flare</option>
+              </select>
+            </label>
+            <label for="startFontSelect">SCHRIFT
+              <select id="startFontSelect">
+                <option value="space">Space Grotesk</option>
+                <option value="rajdhani">Rajdhani</option>
+                <option value="orbitron">Orbitron</option>
+              </select>
+            </label>
+          </div>
+          <form id="joinForm" autocomplete="off">
+            <label class="field-label" for="playerName">DEIN CALLSIGN</label>
+            <input id="playerName" name="name" maxlength="18" minlength="2" placeholder="z. B. PixelPilot" required>
+            <div class="avatar-showcase">
+              <span id="avatarPreview" class="avatar-preview">✦</span>
+              <div><span class="field-label">DEIN AVATAR</span><strong id="avatarName">COMET</strong><small>WÄHLE DEINEN FIGHTER</small></div>
+            </div>
+            <div id="avatarPicker" class="avatar-picker" role="radiogroup" aria-label="Avatar auswählen"></div>
+            <button id="joinButton" class="primary-button" type="submit"><span>LOBBY BEITRETEN</span><b>↗</b></button>
+            <button id="previewButton" class="secondary-button" type="button">🤖 GEGEN KI SPIELEN</button>
+            <p id="joinError" class="form-error" aria-live="polite"></p>
+          </form>
+          <div class="card-foot"><span>✦ FIRST TO 1–20</span><span>✦ LOW LATENCY</span><span>✦ GG ONLY</span></div>
+        </div>
+      </section>
+
+      <section id="waitingScreen" class="waiting-screen is-hidden">
+        <div class="waiting-card">
+          <div class="waiting-orbit"><span id="waitingAvatar">✦</span></div>
+          <span class="eyebrow">SLOT GESICHERT</span>
+          <h2>Du bist in der Queue.</h2>
+          <p>Der nächste Challenger kann jederzeit joinen.</p>
+          <div class="waiting-slots"><span class="slot occupied" id="waitingPlayerOne">PLAYER 01 · DU</span><span class="slot" id="waitingPlayerTwo">PLAYER 02 · OFFEN</span></div>
+          <div class="profile-stats"><strong id="profileElo">1000 ELO</strong><span id="profileBadge">ROOKIE</span><span id="profileRecord">0 SIEGE · 0 MATCHES</span><span id="profilePoints">0 PUNKTE</span></div>
+          <label class="field-label target-label" for="firstToSelect">ZIELPUNKTE · BEST OF</label>
+          <select id="firstToSelect" aria-label="Zielpunkte auswählen"></select>
+          <button id="startMatchButton" class="primary-button" type="button">DUELL STARTEN <b>↗</b></button>
+          <button id="waitingBotButton" class="secondary-button" type="button">🤖 BOT HINZUFÜGEN</button>
+        </div>
+      </section>
+
+      <section id="adminScreen" class="screen-layer is-hidden" aria-label="Admin-Einstellungen">
+        <div class="admin-card">
+          <div class="admin-heading"><div><span class="eyebrow">STREAM CONTROL</span><h2>Admin-Konsole</h2></div><button id="adminClose" class="icon-button" type="button" aria-label="Schließen">×</button></div>
+          <label class="field-label" for="adminToken">ADMIN-TOKEN</label>
+          <input id="adminToken" type="password" autocomplete="current-password" placeholder="ADMIN_TOKEN">
+          <label class="field-label" for="twitchChannel">TWITCH-KANAL</label>
+          <input id="twitchChannel" autocomplete="off" placeholder="kanalname">
+          <label class="field-label" for="twitchOAuth">TWITCH OAUTH <small id="oauthStatus">NICHT KONFIGURIERT</small></label>
+          <input id="twitchOAuth" type="password" autocomplete="new-password" placeholder="oauth:… (leer = unverändert)">
+          <div class="admin-actions"><button id="saveSettings" class="primary-button" type="button">EINSTELLUNGEN SPEICHERN</button><button id="adminLiveStart" class="secondary-button" type="button">🔴 LIVE STARTEN</button><button id="adminLiveStop" class="secondary-button" type="button">LIVE STOPPEN</button></div>
+          <div class="music-admin"><label class="field-label" for="youtubeUrl">YOUTUBE-MUSIK</label><div class="music-add"><input id="youtubeUrl" placeholder="YouTube-Video- oder Playlist-Link" autocomplete="off"><button id="addMusic" type="button">+</button></div><ol id="musicList"></ol><p>Nur Musik verwenden, für die du Streaming-Rechte besitzt.</p></div>
+          <p id="adminError" class="form-error" aria-live="polite"></p>
+        </div>
+      </section>
+
+      <aside id="musicDock" class="music-dock is-hidden">
+        <button id="musicToggle" type="button" aria-label="Musikplayer öffnen">♫ MUSIC</button>
+        <div class="music-player">
+          <iframe id="musicFrame" title="YouTube-Musikplayer" allow="autoplay; encrypted-media; picture-in-picture; web-share" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+          <p class="music-help">Auf dem iPad im Player auf ▶ tippen, wenn Autoplay blockiert wird. Manche Videos erlauben keine Einbettung.</p>
+          <a id="openMusicTrack" target="_blank" rel="noopener noreferrer">TRACK IN YOUTUBE ÖFFNEN ↗</a>
+          <button id="nextTrack" type="button">NEXT TRACK ↗</button>
+        </div>
+      </aside>
+
+      <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    </main>
+    <script>
+      window.addEventListener('load', () => {
+        if (!window.io) document.getElementById('connectionText').textContent = 'OFFLINE';
+      });
+    </script>
+  </body>
+</html>

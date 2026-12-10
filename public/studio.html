@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#080a12">
+    <meta name="description" content="Neon Studio — browserbasiertes Streaming-Studio">
+    <title>NEON STUDIO</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/studio.css">
+    <script src="/socket.io/socket.io.js"></script>
+    <script type="module" src="/studio.js"></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="Zur Neon Arena">
+        <span class="brand-mark">N✳</span>
+        <span>NEON<span class="brand-accent"> STUDIO</span></span>
+      </a>
+      <div class="topbar-actions">
+        <span class="status"><i id="statusDot"></i><span id="statusText">BEREIT</span></span>
+        <a class="back-link" href="/">ZUR ARENA</a>
+      </div>
+    </header>
+
+    <main class="studio-layout">
+      <aside class="panel scenes-panel" aria-label="Szenen">
+        <div class="panel-heading">
+          <div><span class="eyebrow">PRODUKTION</span><h1>Szenen</h1></div>
+        </div>
+        <div id="sceneList" class="scene-list" aria-live="polite"></div>
+        <div class="scene-actions">
+          <button id="addPauseScene" class="secondary-button" type="button">＋ Pausenszene</button>
+          <button id="addScreenScene" class="secondary-button" type="button">＋ Bildschirm-Szene</button>
+        </div>
+
+        <section class="source-section" aria-labelledby="sourcesHeading">
+          <div class="section-title"><h2 id="sourcesHeading">Szeneninhalt</h2><span class="eyebrow">OVERLAY</span></div>
+          <label for="sceneTitle">TITEL</label>
+          <input id="sceneTitle" maxlength="60" value="BIN GLEICH ZURÜCK">
+          <label for="sceneSubtitle">UNTERTITEL</label>
+          <input id="sceneSubtitle" maxlength="100" value="Kurze Pause — gleich geht es weiter">
+          <label for="accentColor">AKZENTFARBE</label>
+          <input id="accentColor" type="color" value="#45e8ff">
+        </section>
+      </aside>
+
+      <section class="preview-column" aria-label="Vorschau und Steuerung">
+        <div class="preview-heading">
+          <div><span class="eyebrow">PROGRAMM-VORSCHAU</span><strong id="activeSceneName">PAUSENBILD</strong></div>
+          <span class="preview-resolution">1280 × 720 · 30 FPS</span>
+        </div>
+        <div class="preview-frame">
+          <canvas id="programCanvas" width="1280" height="720" aria-label="Streaming-Vorschau"></canvas>
+          <video id="screenVideo" autoplay muted playsinline></video>
+          <span id="previewBadge" class="preview-badge">VORSCHAU</span>
+        </div>
+        <div class="transport">
+          <div class="transport-left">
+            <button id="shareScreenButton" class="control-button primary" type="button">Bildschirm teilen</button>
+            <button id="stopScreenButton" class="control-button" type="button" disabled>Teilen beenden</button>
+            <button id="fullscreenButton" class="control-button" type="button">Vollbild</button>
+          </div>
+          <button id="recordButton" class="record-button" type="button"><i></i><span>Aufnahme starten</span></button>
+        </div>
+        <p id="studioMessage" class="message" role="status" aria-live="polite">Wähle eine Szene oder starte die Bildschirmfreigabe.</p>
+
+        <section class="live-console" aria-labelledby="liveHeading">
+          <div class="live-console-heading">
+            <div><span class="eyebrow">TWITCH-AUSGANG</span><h2 id="liveHeading">Live gehen</h2></div>
+            <span id="twitchStreamStatus" class="live-state">Nicht konfiguriert</span>
+          </div>
+          <div class="credential-grid">
+            <label for="adminToken">ADMIN-TOKEN
+              <input id="adminToken" type="password" autocomplete="current-password" placeholder="Server-Admin-Token">
+            </label>
+            <label for="streamKey">TWITCH STREAM-KEY
+              <input id="streamKey" type="password" autocomplete="off" placeholder="Wird verschlüsselt gespeichert">
+            </label>
+          </div>
+          <p class="credential-hint">Der Stream-Key wird auf dem Server verschlüsselt gespeichert und nie wieder im Browser angezeigt. Nicht hier oder im Chat teilen.</p>
+          <div class="live-actions">
+            <button id="saveStreamKeyButton" class="control-button" type="button">Stream-Key sicher speichern</button>
+            <button id="removeStreamKeyButton" class="control-button danger" type="button">Gespeicherten Key entfernen</button>
+            <span class="live-actions-spacer"></span>
+            <button id="startLiveButton" class="go-live-button" type="button" disabled><i></i> LIVE GEHEN</button>
+            <button id="stopLiveButton" class="stop-live-button" type="button" disabled>LIVE BEENDEN</button>
+          </div>
+          <p id="liveMessage" class="live-message" role="status" aria-live="polite">Gib Admin-Token und Twitch-Stream-Key ein, um den Stream einzurichten.</p>
+        </section>
+      </section>
+
+      <aside class="panel audio-panel" aria-label="Audio und Quellen">
+        <div class="panel-heading">
+          <div><span class="eyebrow">QUELLEN</span><h2>Audio-Mixer</h2></div>
+        </div>
+
+        <section class="audio-source">
+          <div class="source-heading">
+            <strong>Mikrofon</strong>
+            <button id="micButton" class="source-toggle" type="button" aria-pressed="false">Aktivieren</button>
+          </div>
+          <label class="volume-label" for="micVolume"><span>Mikrofonpegel</span><output id="micVolumeValue">100%</output></label>
+          <input id="micVolume" type="range" min="0" max="100" value="100">
+        </section>
+
+        <section class="audio-source">
+          <div class="source-heading">
+            <strong>Bildschirmton</strong>
+            <span id="screenAudioStatus" class="source-state">Nicht geteilt</span>
+          </div>
+          <label class="volume-label" for="screenVolume"><span>Quellenpegel</span><output id="screenVolumeValue">100%</output></label>
+          <input id="screenVolume" type="range" min="0" max="100" value="100">
+        </section>
+
+        <section class="audio-source music-source">
+          <div class="source-heading">
+            <strong>Musik</strong>
+            <span id="musicStatus" class="source-state">Keine Datei</span>
+          </div>
+          <label class="visually-hidden" for="youtubeMusicUrl">YouTube-Video- oder Playlist-Link</label>
+          <div class="music-link-row">
+            <input id="youtubeMusicUrl" type="url" inputmode="url" autocomplete="off" placeholder="YouTube-Video- oder Playlist-Link">
+            <button id="loadYoutubeMusicButton" class="source-toggle" type="button">Laden</button>
+          </div>
+          <iframe id="youtubeMusicFrame" class="youtube-music-frame" title="YouTube-Musikplayer" allow="autoplay; encrypted-media; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+          <p class="hint">Für YouTube-Ton im Twitch-Stream den Studio-Tab teilen und Tab-Audio aktivieren. Auf dem iPad muss die Bildschirmfreigabe Audio anbieten.</p>
+          <label class="file-button" for="musicFile">Audiodatei auswählen</label>
+          <input id="musicFile" class="visually-hidden" type="file" accept="audio/*">
+          <audio id="musicPlayer" controls preload="metadata"></audio>
+          <label class="volume-label" for="musicVolume"><span>Musikpegel</span><output id="musicVolumeValue">35%</output></label>
+          <input id="musicVolume" type="range" min="0" max="100" value="35">
+          <p class="hint">Nur Musik verwenden, für die du Streaming-Rechte hast.</p>
+        </section>
+
+        <div class="audio-note">
+          <strong>Browser-Hinweis</strong>
+          <p>Bildschirmton wird nur übertragen, wenn du ihn im Freigabedialog auswählst. Mikrofon und Bildschirmfreigabe benötigen deine Browser-Erlaubnis. Für reine Musik kannst du zur Pausenszene wechseln.</p>
+        </div>
+      </aside>
+    </main>
+  </body>
+</html>

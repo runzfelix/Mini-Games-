@@ -1,0 +1,412 @@
+NEON ARENA – VOLLSTÄNDIGE RENDER-EINRICHTUNG
+=============================================
+
+Diese Anleitung ist für Anfänger. Alle Felder, Befehle und Reihenfolgen stehen
+unten vollständig. Spielerprofile, Elo-Werte, Statistiken und verschlüsselte
+Twitch-Einstellungen werden dauerhaft in einer Turso-Datenbank gespeichert.
+
+
+1. VORAUSSETZUNGEN
+------------------
+
+Du benötigst:
+- ein GitHub-Konto
+- ein Render-Konto
+- ein Turso-Konto mit einer angelegten Datenbank
+- dieses Projekt in einem GitHub-Repository
+
+Vor dem Hochladen darf NICHT hochgeladen werden:
+- die Datei .env
+- ein Twitch-Token
+- dein ADMIN_TOKEN
+- dein SETTINGS_ENCRYPTION_KEY
+- der Ordner node_modules
+- lokale Datenbankdateien im Ordner data
+
+Diese Ausschlüsse stehen bereits in der Datei .gitignore. Prüfe zusätzlich,
+dass keine Geheimnisse in README.md oder Quellcode stehen.
+
+
+2. GEHEIMNISSE AUF DEM EIGENEN COMPUTER ERZEUGEN
+------------------------------------------------
+
+Öffne ein Terminal im Projektordner und führe den Befehl jeweils einmal aus:
+
+   openssl rand -base64 32
+
+Das Ergebnis dieses Befehls ist dein ADMIN_TOKEN.
+Führe denselben Befehl ein zweites Mal aus. Das neue Ergebnis ist dein
+SETTINGS_ENCRYPTION_KEY.
+
+Beide Werte unterscheiden sich. Bewahre sie in einem Passwortmanager auf.
+Teile sie nicht per Chat oder Screenshot.
+
+Wenn openssl nicht verfügbar ist, kannst du zwei lange Zufallswerte auch mit
+einem Passwortmanager erzeugen. Jeder Wert sollte mindestens 32 Zeichen lang
+sein.
+
+
+3. CODE AUF GITHUB HOCHLADEN
+----------------------------
+
+Wenn das Projekt noch kein GitHub-Repository hat:
+1. Melde dich bei github.com an.
+2. Öffne https://github.com/new.
+3. Bei "Repository name" einen Namen eingeben, zum Beispiel neon-arena.
+4. "Private" auswählen.
+5. "Create repository" klicken.
+
+Wenn das Projekt bereits auf GitHub liegt, kein zweites Repository erstellen.
+Verwende das vorhandene Repository. Prüfe im Terminal mit `git remote -v`, dass
+`origin` auf dieses Repository zeigt.
+
+Terminal im Projektordner:
+
+   git add .
+   git commit -m "Neon Arena Render deployment"
+
+Prüfe mit `git remote -v`, ob bereits ein `origin` eingerichtet ist. Wenn ja,
+prüfe, dass es das richtige GitHub-Repository ist, und pushe:
+
+   git push
+
+Nur wenn noch kein `origin` eingerichtet ist, füge ihn hinzu und pushe zum
+ersten Mal:
+
+   git remote add origin https://github.com/DEIN-NAME/DEIN-REPOSITORY.git
+   git push -u origin main
+
+Ersetze `DEIN-NAME` und `DEIN-REPOSITORY` durch die GitHub-Angaben. Falls dein
+Branch nicht `main` heißt, verwende stattdessen seinen Namen. Melde dich bei
+GitHub an, falls ein Anmeldefenster erscheint.
+
+Nach dem Push prüfen:
+- package.json ist vorhanden.
+- package-lock.json ist vorhanden.
+- server.js ist vorhanden.
+- .env ist NICHT sichtbar.
+- data/arena.db ist NICHT sichtbar.
+- node_modules ist NICHT sichtbar.
+
+
+4. RENDER-WEB-SERVICE ANLEGEN
+-----------------------------
+
+1. Render Dashboard öffnen: https://dashboard.render.com/
+2. Rechts oben oder auf der Seite auf "New +" klicken.
+3. "Web Service" klicken.
+4. Bei "Git Provider" GitHub verbinden und den Zugriff autorisieren.
+5. Das in Schritt 3 verwendete GitHub-Repository auswählen.
+6. "Connect" klicken.
+
+Wenn das Repository nicht angezeigt wird:
+- Repository-Verbindung in Render prüfen.
+- Render den Zugriff auf das Repository erlauben.
+- Seite neu laden und erneut suchen.
+
+Felder auf der Render-Seite genau so eintragen:
+
+   Name:
+   neon-arena
+
+   Region:
+   Eine Region passend zur Turso-Datenbank wählen.
+
+   Branch:
+   main
+
+   Root Directory:
+   Leer lassen
+
+   Runtime:
+   Node
+
+   Build Command:
+   npm ci
+
+   Start Command:
+   npm start
+
+   Health Check Path:
+   /healthz
+
+   Instance Type:
+   Nach Bedarf wählen. Die Datenbank liegt bei Turso und benötigt keine
+   Render Persistent Disk.
+
+Nicht eintragen:
+- Dockerfile
+- Docker Command
+- Pre-Deploy Command
+- PORT
+
+PORT wird von Render automatisch gesetzt.
+
+
+5. ERSTE ENVIRONMENT-VARIABLES EINTRAGEN
+----------------------------------------
+
+Auf der Seite "Environment" bzw. "Environment Variables" auf
+"Add Environment Variable" bzw. "Add from .env" klicken.
+
+Für den allersten Deploy können diese Pflichtwerte eingetragen werden:
+
+   NODE_VERSION = 24.22.1
+   ADMIN_TOKEN = DEIN-ERSTES-GEHEIMNIS-AUS-SCHRITT-2
+   SETTINGS_ENCRYPTION_KEY = DEIN-ZWEITES-GEHEIMNIS-AUS-SCHRITT-2
+   TURSO_DATABASE_URL = libsql://DEINE-DATENBANK-DEIN-ORG.turso.io
+   TURSO_AUTH_TOKEN = DEIN_TURSO_AUTH_TOKEN
+
+Noch NICHT setzen:
+- PUBLIC_URL, weil die öffentliche URL erst nach dem ersten Deploy bekannt ist.
+- TWITCH_CHANNEL
+- TWITCH_OAUTH
+
+TURSO_DATABASE_URL und TURSO_AUTH_TOKEN erhältst du in Turso für die angelegte
+Datenbank. Erzeuge einen Datenbank-Auth-Token und kopiere URL und Token in die
+Render-Variablen. Behandle den Token wie ein Passwort. Die Namen exakt
+großschreiben; Leerzeichen im Namen sind nicht erlaubt. `NODE_VERSION` ist
+die Render-Umgebungsvariable für die Node-Version; ein separates Feld dafür
+ist beim Anlegen des Web Service nicht erforderlich.
+
+Klicke auf "Create Web Service" oder "Deploy Web Service".
+Der erste Build kann einige Minuten dauern.
+
+
+6. TURSO-DATENBANK PRÜFEN
+-------------------------
+
+Vor dem Deploy müssen TURSO_DATABASE_URL und TURSO_AUTH_TOKEN in den
+Environment Variables des Render-Service gespeichert sein. Prüfe, dass:
+- die URL zur angelegten Turso-Datenbank gehört und mit libsql:// beginnt.
+- der Auth-Token für diese Datenbank gültig ist.
+- beide Variablen exakt geschrieben sind und keine Platzhalter enthalten.
+
+Beim Start legt der Server die benötigten Tabellen automatisch an. Fehlt
+TURSO_DATABASE_URL, verwendet er als lokale Entwicklungsvorgabe
+./data/arena.db. Diese lokale Datei ist auf Render nicht dauerhaft; verlasse
+dich für den Produktivbetrieb deshalb nicht auf den Fallback.
+
+
+7. PUBLIC_URL UND AUTOMATIC DEPLOYS EINRICHTEN
+-----------------------------------------------
+
+Nachdem Render den Dienst erstellt hat, oben im Dashboard die öffentliche URL
+kopieren. Sie sieht ungefähr so aus:
+
+   https://neon-arena-xxxx.onrender.com
+
+Dann im Service:
+1. Links "Environment" öffnen.
+2. "Add Environment Variable" klicken.
+3. Eintragen:
+
+   Key: PUBLIC_URL
+   Value: https://neon-arena-xxxx.onrender.com
+
+4. Der Wert darf keinen abschließenden Schrägstrich enthalten.
+5. Änderungen speichern.
+6. Render fragen: "Deploy latest commit" bzw. "Deploy" bestätigen.
+
+Unter "Settings" bei "Build & Deploy" kann "Auto-Deploy" auf "Yes" gestellt
+werden. Bei jedem Push auf main erstellt Render danach automatisch einen neuen
+Deploy.
+
+
+8. FUNKTIONSTEST NACH DEM DEPLOY
+--------------------------------
+
+1. Linken Menüpunkt "Logs" öffnen.
+2. Warten, bis angezeigt wird:
+
+   Neon Arena listening on port ...
+
+3. Diese Adresse im Browser öffnen:
+
+   https://neon-arena-xxxx.onrender.com/healthz
+
+Die Antwort muss ungefähr sein:
+
+   {"ok":true,"service":"neon-arena"}
+
+4. Hauptadresse im Browser öffnen:
+
+   https://neon-arena-xxxx.onrender.com
+
+5. Einen Spielernamen und einen Avatar wählen.
+6. "GEGEN KI SPIELEN" wählen.
+7. "FIRST TO" auf einen Wert setzen und das Match starten.
+
+Das Test-Match gegen die KI sollte funktionieren, auch ohne Twitch-Einrichtung.
+
+
+9. ADMIN-TOKEN UND TWITCH EINRICHTEN
+------------------------------------
+
+Das Admin-Menü oben in der App öffnen.
+Dort das in Schritt 2 erzeugte ADMIN_TOKEN eingeben.
+Dann die Admin-Einstellungen öffnen.
+
+Empfehlung:
+Trage Twitch-Kanal und Twitch-OAuth im Admin-Menü ein. Dadurch werden beide
+verschlüsselt in der Turso-Datenbank gespeichert.
+
+Für Twitch benötigst du:
+- den Kanallogin, dessen Chat der Bot betreten soll
+- einen OAuth-Token mit chat:read und chat:edit
+
+Im Admin-Menü eintragen:
+
+   Twitch-Kanal: dein-kanalname
+
+Der Kanalname ohne # und ohne URL eingeben. Beispiel: felix123
+
+   Twitch-OAuth:
+   oauth:DEIN_TWITCH_OAUTH_TOKEN
+
+Der Wert muss mit oauth: beginnen.
+Nach dem Speichern:
+- "LIVE STARTEN" anklicken
+- Der Bot sollte den Lobby-Link in den Twitch-Chat posten
+- Zuschauer können `!sr https://youtu.be/VIDEO_ID` senden, um einen Titel
+  direkt zur Musik-Playlist hinzuzufügen.
+- Angenommen werden unterstützte YouTube-Links mit einer plausiblen
+  11-stelligen Video-ID. Ob das Video tatsächlich existiert oder eingebettet
+  werden darf, prüft die App nicht. Doppelte Video-IDs werden nicht erneut
+  hinzugefügt; pro Nutzer gilt ein Cooldown von 10 Sekunden.
+- Die Playlist fasst höchstens 30 Titel. Ist sie voll, ersetzt eine neue
+  Anfrage den ältesten Titel.
+- Ist der Musikplayer im Stream-Browser geöffnet, wechselt er zum neuen Titel.
+  Der Player muss zuerst durch einen Klick geöffnet werden, weil Browser
+  Autoplay blockieren können.
+
+Der OAuth-Token darf nicht in GitHub oder Git-Commits landen.
+Für die Umgebungsvarianten alternativ bei Render:
+
+   TWITCH_CHANNEL = dein-kanalname
+   TWITCH_OAUTH = oauth:DEIN_TWITCH_OAUTH_TOKEN
+
+Diese Umgebungsvarianten sind nur nötig, wenn Twitch nicht über das
+Admin-Menü eingerichtet wird.
+
+Für die direkte Twitch-Übertragung im Neon Studio:
+1. `/studio.html` öffnen und das Admin-Token eingeben.
+2. Den Twitch-Stream-Key aus dem Twitch Creator Dashboard im Studio speichern.
+   Der Key ist nicht derselbe wie der Chat-OAuth-Token. Er wird verschlüsselt
+   in Turso gespeichert und nicht an den Browser zurückgegeben.
+3. Bildschirmfreigabe, Mikrofon und gewünschte Musikquelle aktivieren und
+   anschließend im Studio auf "LIVE GEHEN" klicken.
+
+Den Stream-Key niemals in GitHub, Quellcode, Screenshots oder Chats teilen.
+Render Native Runtime stellt FFmpeg bereit; auf anderen Hosts muss FFmpeg
+installiert und über `FFMPEG_PATH` erreichbar sein. Eine langsamere Instanz
+oder Netzwerkverbindung kann die Live-Qualität begrenzen.
+
+
+10. MUSIK EINRICHTEN
+--------------------
+
+Nur YouTube- beziehungsweise passende Stream-Links hinzufügen, für die du
+die erforderlichen Rechte hast.
+YouTube-Video-Links im Format watch, youtu.be, Shorts, Live oder Embed sowie
+YouTube-Playlist-Links werden im Admin-Menü unterstützt. Einzelne Video-Links
+können mit `!sr <YouTube-Link>` im Twitch-Chat zur Rotation hinzugefügt werden.
+Die App prüft das URL-Format und die Video-ID, aber nicht, ob das Video noch
+verfügbar oder einbettbar ist.
+Öffne unten rechts "MUSIC"; falls das iPad Autoplay blockiert, tippe im
+YouTube-Player auf ▶. Manche Videos erlauben keine Einbettung; öffne diese
+über "TRACK IN YOUTUBE ÖFFNEN". Verwende nur Musik, für die du die
+erforderlichen Streaming-Rechte besitzt.
+Im Studio können YouTube-Video- oder Playlist-Links direkt geladen werden.
+Damit deren Ton im Twitch-Stream ankommt, teile den Studio-Tab und aktiviere
+Tab-Audio; auf dem iPad hängt das davon ab, ob iPadOS Audiofreigabe anbietet.
+
+
+11. ÄNDERUNGEN SPÄTER VERÖFFENTLICHEN
+-------------------------------------
+
+Nach einer Änderung am Projekt lokal:
+
+   git add .
+   git commit -m "Beschreibung der Änderung"
+   git push
+
+Wenn Auto-Deploy aktiviert ist, deployt Render automatisch.
+Falls nicht: im Render Dashboard "Manual Deploy" > "Deploy latest commit".
+
+
+12. FEHLERSUCHE
+---------------
+
+"Deploy failed"
+- "Logs" öffnen und die erste Fehlermeldung lesen.
+- Prüfen, ob Build Command exakt "npm ci" lautet.
+- Prüfen, ob Start Command exakt "npm start" lautet.
+- Prüfen, ob Root Directory leer ist.
+- Prüfen, ob Node 24.22.1 oder eine andere Version >=22.13.0 und <25 gewählt
+  wurde.
+- Prüfen, ob package.json und package-lock.json auf GitHub existieren.
+
+"Health Check" bleibt rot
+- /healthz muss exakt eingetragen sein.
+- In den Logs muss "Neon Arena listening on port ..." erscheinen.
+- https://DEIN-SERVICE.onrender.com/healthz direkt öffnen.
+- Die Antwort muss {"ok":true,"service":"neon-arena"} sein.
+
+"Application failed to respond"
+- Die Service-Logs öffnen.
+- Auf Fehler bei der Verbindung zu Turso prüfen.
+- TURSO_DATABASE_URL und TURSO_AUTH_TOKEN auf Tippfehler, Platzhalter und
+  Gültigkeit prüfen.
+
+"Admin-Menü erlaubt keinen Zugang"
+- ADMIN_TOKEN genau mit dem in Render eingetragenen Wert vergleichen.
+- Keine Leerzeichen vor oder hinter dem Wert verwenden.
+- Nach dem Ändern des Tokens Render neu deployen.
+
+"Nach einem Deploy sind Einstellungen weg"
+- TURSO_DATABASE_URL und TURSO_AUTH_TOKEN im Render-Service prüfen.
+- Sicherstellen, dass der Server nicht versehentlich den lokalen Fallback
+  ./data/arena.db ohne Turso-URL verwendet.
+
+"Twitch-Name oder Token funktioniert nicht"
+- Kanalname ohne #, @ und URL eintragen.
+- Twitch-OAuth muss mit "oauth:" beginnen.
+- Das Konto muss die Berechtigungen chat:read und chat:edit besitzen.
+- Twitch-Token darf abgelaufen oder widerrufen sein.
+- Nach Änderungen an Twitch-Einstellungen "LIVE STARTEN" erneut drücken.
+- Bei Twitch-Verbindungsfehlern die Render-Logs prüfen.
+
+"Spielerprofile fehlen"
+- Turso-Datenbank und ihre Zugangsdaten prüfen.
+- Browser-Sitzung prüfen: Das Profil ist an den Browser gebunden.
+
+
+13. WICHTIGE FACHWORTE
+----------------------
+
+Environment Variable:
+Eine nicht sichtbare Konfigurationsangabe für den Server.
+Alle Render-Variablennamen müssen exakt geschrieben werden.
+
+Turso:
+Cloud-Datenbank, in der Spielerprofile, Statistiken und Einstellungen auch
+nach Neustarts und Redeploys erhalten bleiben.
+
+Health Check:
+Render prüft regelmäßig /healthz. Bei ok:true gilt der Dienst als erreichbar.
+
+Admin Token:
+Geheimer Zugangscode für das Admin-Menü.
+
+Encryption Key:
+Dauerhaft geheimer Schlüssel zum Entschlüsseln gespeicherter Twitch-Daten.
+Den Schlüssel nie ändern oder löschen, solange gespeicherte Twitch-Daten
+weiterverwendet werden sollen.
+
+
+OFFIZIELLE RENDER-DOKUMENTATION
+--------------------------------
+
+Web Services: https://render.com/docs/web-services
+Node-Version: https://render.com/docs/node-version
